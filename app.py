@@ -1,10 +1,12 @@
-"""On-demand Streamlit dashboard for graph anomaly detection."""
+"""Interactive Streamlit dashboard with uploaded-dataset detection."""
 
+from io import BytesIO
 from pathlib import Path
 import sys
 
 import matplotlib.pyplot as plt
 import networkx as nx
+import numpy as np
 import pandas as pd
 import streamlit as st
 
@@ -20,103 +22,177 @@ from zero_shot_detector import calculate_zero_shot_scores
 st.set_page_config(page_title="Graph Anomaly Detection", page_icon="🔎", layout="wide")
 
 
-@st.cache_data
-def load_graph_data():
-    return load_demo_dataset(PROJECT_ROOT / "data" / "raw")
+def feature_columns(nodes: pd.DataFrame) -> list[str]:
+    return [c for c in nodes.columns if c.startswith("feature_") or c.startswith("feat_")]
 
 
-@st.cache_data
-def run_detector(method: str, context_size: int):
-    _, nodes = load_graph_data()
+def validate_nodes(nodes: pd.DataFrame) -> list[str]:
+    errors = []
+    if "node_id" not in nodes.columns:
+        errors.append("Node CSV must contain a node_id column.")
+    if not feature_columns(nodes):
+        errors.append("Node CSV must contain feature_... or feat_... numerical columns.")
+    if "label" in nodes.columns and not nodes["label"].dropna().isin([0, 1]).all():
+        errors.append("The optional label column must contain only 0 and 1 values.")
+    if nodes["node_id"].duplicated().any():
+        errors.append("node_id values must be unique.")
+    if nodes[feature_columns(nodes)].isna().any().any():
+        errors.append("Feature columns cannot contain missing values.")
+    return errors
+
+
+def validate_edges(edges: pd.DataFrame, node_ids: set) -> list[str]:
+    errors = []
+    if not {"src", "dst"}.issubset(edges.columns):
+        errors.append("Edge CSV must contain src and dst columns.")
+    else:
+        unknown = set(edges["src"]).union(edges["dst"]) - node_ids
+        if unknown:
+            errors.append(f"Edge CSV contains {len(unknown)} node IDs absent from the node CSV.")
+    return errors
+
+
+def graph_from_edges(nodes: pd.DataFrame, edges: pd.DataFrame) -> nx.Graph:
+    graph = nx.Graph()
+    graph.add_nodes_from(nodes["node_id"].tolist())
+    graph.add_edges_from(edges[["src", "dst"]].itertuples(index=False, name=None))
+    return graph
+
+
+def load_builtin_dataset() -> tuple[pd.DataFrame, pd.DataFrame]:
+    graph, nodes = load_demo_dataset(PROJECT_ROOT / "data" / "raw")
+    edges = pd.DataFrame(list(graph.edges()), columns=["src", "dst"])
+    return nodes, edges
+
+
+def uploaded_or_builtin() -> tuple[pd.DataFrame, pd.DataFrame, str]:
+    st.sidebar.subheader("Dataset source")
+    source = st.sidebar.radio("Choose input", ["Built-in sample", "Upload CSV files"])
+    if source == "Built-in sample":
+        nodes, edges = load_builtin_dataset()
+        return nodes, edges, "Built-in synthetic sample"
+
+    node_file = st.sidebar.file_uploader("Upload node CSV", type="csv", key="nodes")
+    edge_file = st.sidebar.file_uploader("Upload edge CSV", type="csv", key="edges")
+    if not node_file or not edge_file:
+        st.info("Upload both CSV files to begin. You can download the sample files below.")
+        sample_nodes, sample_edges = load_builtin_dataset()
+        st.download_button("Download sample nodes CSV", sample_nodes.to_csv(index=False), "sample_nodes.csv", "text/csv")
+        st.download_button("Download sample edges CSV", sample_edges.to_csv(index=False), "sample_edges.csv", "text/csv")
+        st.stop()
+    return pd.read_csv(node_file), pd.read_csv(edge_file), "Uploaded dataset"
+
+
+def run_uploaded_detector(nodes: pd.DataFrame, method: str, context_size: int):
     if method == "Baseline":
-        return calculate_anomaly_scores(nodes), [], "anomaly_score"
-    if method == "Few-shot":
-        scores, context = calculate_few_shot_scores(nodes, context_size)
-        return scores, context, "few_shot_score"
-    scores, context = calculate_zero_shot_scores(nodes, context_size)
-    return scores, context, "zero_shot_score"
+        return calculate_anomaly_scores(nodes), [], "anomaly_score", "Unsupervised median + MAD baseline"
+    if method == "Zero-shot":
+        result, context = calculate_zero_shot_scores(nodes, context_size)
+        return result, context, "zero_shot_score", "Zero-shot pseudo-normal context"
+    if "label" not in nodes.columns:
+        # Without labels, use the lowest baseline scores as an explicitly named
+        # fallback context. This keeps the upload usable without pretending it
+        # is labelled few-shot learning.
+        baseline = calculate_anomaly_scores(nodes)
+        context = baseline.nsmallest(context_size, "anomaly_score")["node_id"].tolist()
+        context_nodes = nodes[nodes["node_id"].isin(context)].copy()
+        context_features = feature_columns(nodes)
+        values = nodes[context_features].to_numpy(float)
+        reference = context_nodes[context_features].to_numpy(float)
+        mean, spread = reference.mean(axis=0), reference.std(axis=0)
+        spread[spread == 0] = 1.0
+        result = nodes.copy()
+        result["few_shot_score"] = np.sqrt((((values - mean) / spread) ** 2).mean(axis=1))
+        return result.sort_values("few_shot_score", ascending=False), context, "few_shot_score", "Few-shot-style fallback: context inferred because labels are absent"
+    result, context = calculate_few_shot_scores(nodes, context_size)
+    return result, context, "few_shot_score", "Few-shot labelled normal context"
 
 
-def top_k_metrics(scores: pd.DataFrame, score_column: str, k: int) -> dict[str, float]:
-    ranked = scores.sort_values(score_column, ascending=False).head(k)
+def metrics_if_labels(scores: pd.DataFrame, column: str, top_k: int) -> dict | None:
+    if "label" not in scores.columns:
+        return None
+    labels = scores["label"].to_numpy()
+    values = scores[column].to_numpy()
+    ranked = scores.sort_values(column, ascending=False).head(top_k)
     true_positives = int(ranked["label"].sum())
-    actual_positives = int(scores["label"].sum())
-    precision = true_positives / k if k else 0.0
-    recall = true_positives / actual_positives if actual_positives else 0.0
+    positives = int(scores["label"].sum())
+    precision = true_positives / top_k if top_k else 0.0
+    recall = true_positives / positives if positives else 0.0
     f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
-    return {"precision": precision, "recall": recall, "f1_score": f1}
+    return {"Precision": precision, "Recall": recall, "F1-score": f1, "ROC-AUC": calculate_manual_roc_auc(labels, values)}
 
 
-def draw_live_graph(graph: nx.Graph, nodes: pd.DataFrame, highlighted: list[int]):
-    labels = nodes.set_index("node_id")["label"].to_dict()
+def draw_graph(graph: nx.Graph, nodes: pd.DataFrame, predicted: list, context: list):
+    labels = nodes.set_index("node_id")["label"].to_dict() if "label" in nodes else {}
     layout = nx.spring_layout(graph, seed=42)
-    figure, axis = plt.subplots(figsize=(12, 7))
-    normal = [n for n in graph if labels.get(n, 0) == 0 and n not in highlighted]
-    actual = [n for n in graph if labels.get(n, 0) == 1 and n not in highlighted]
-    nx.draw_networkx_edges(graph, layout, ax=axis, alpha=0.16, width=0.7, edge_color="gray")
-    nx.draw_networkx_nodes(graph, layout, ax=axis, nodelist=normal, node_color="#4c78a8", node_size=55)
-    nx.draw_networkx_nodes(graph, layout, ax=axis, nodelist=actual, node_color="#f2a0a8", node_size=80, node_shape="X", label="Ground-truth anomaly")
-    predicted_anomaly = [n for n in highlighted if labels.get(n, 0) == 0]
-    predicted_known = [n for n in highlighted if labels.get(n, 0) == 1]
-    nx.draw_networkx_nodes(graph, layout, ax=axis, nodelist=predicted_anomaly, node_color="#7c3aed", node_size=190, node_shape="D", label="Predicted anomaly")
-    nx.draw_networkx_nodes(graph, layout, ax=axis, nodelist=predicted_known, node_color="#ef5b6b", node_size=190, node_shape="X", label="Predicted + ground truth")
-    axis.set_title("On-demand graph view: highlighted nodes are current top predictions")
+    fig, axis = plt.subplots(figsize=(12, 7))
+    all_nodes = set(graph.nodes)
+    truth = {n for n in all_nodes if labels.get(n, 0) == 1}
+    predicted_set = set(predicted)
+    nx.draw_networkx_edges(graph, layout, ax=axis, alpha=.14, edge_color="gray")
+    nx.draw_networkx_nodes(graph, layout, ax=axis, nodelist=list(all_nodes - truth - predicted_set), node_color="#4c78a8", node_size=45, label="Normal / unlabelled")
+    if "label" in nodes:
+        nx.draw_networkx_nodes(graph, layout, ax=axis, nodelist=list(truth - predicted_set), node_color="#f2a0a8", node_shape="X", node_size=95, label="Ground-truth anomaly")
+    nx.draw_networkx_nodes(graph, layout, ax=axis, nodelist=list(predicted_set - truth), node_color="#7c3aed", node_shape="D", node_size=170, label="Predicted anomaly")
+    nx.draw_networkx_nodes(graph, layout, ax=axis, nodelist=list(predicted_set & truth), node_color="#ef5b6b", node_shape="X", node_size=190, label="Predicted + ground truth")
+    nx.draw_networkx_nodes(graph, layout, ax=axis, nodelist=list(set(context) - predicted_set), node_color="#16a6a0", node_shape="o", node_size=130, label="Context node")
+    axis.set_title("Dataset-dependent graph visualization")
+    axis.legend(scatterpoints=1)
     axis.axis("off")
-    figure.tight_layout()
-    return figure
+    fig.tight_layout()
+    return fig
 
 
 st.title("🔎 Graph Anomaly Detection")
-st.caption("On-demand educational demonstration inspired by ARC and ARCzero")
-
-try:
-    graph, nodes = load_graph_data()
-except FileNotFoundError:
-    st.error("Demo data is missing. Run `python src/data_generator.py` first.")
+st.caption("On-demand dataset-dependent detection inspired by ARC and ARCzero")
+nodes, edges, dataset_name = uploaded_or_builtin()
+node_errors = validate_nodes(nodes)
+edge_errors = validate_edges(edges, set(nodes["node_id"]) if "node_id" in nodes else set())
+if node_errors or edge_errors:
+    for error in node_errors + edge_errors:
+        st.error(error)
     st.stop()
 
-st.sidebar.header("On-demand detection controls")
+st.subheader(dataset_name)
+with st.expander("Preview uploaded data", expanded=True):
+    st.write("Node records")
+    st.dataframe(nodes.head(10), width="stretch", hide_index=True)
+    st.write("Edge records")
+    st.dataframe(edges.head(10), width="stretch", hide_index=True)
+
+st.sidebar.subheader("Detection controls")
 method = st.sidebar.selectbox("Choose a method", ["Baseline", "Few-shot", "Zero-shot"])
-top_k = st.sidebar.slider("Top predictions to display", 5, 20, 10)
+top_k = st.sidebar.slider("Predictions to display", 5, 20, 10)
 context_size = st.sidebar.slider("Context size", 3, 15, 5)
-st.sidebar.caption("Changing these controls reruns the detector from source data.")
+scores, context, score_column, explanation = run_uploaded_detector(nodes, method, context_size)
+scores = scores.sort_values(score_column, ascending=False).reset_index(drop=True)
+graph = graph_from_edges(nodes, edges)
+predicted = scores.head(top_k)["node_id"].tolist()
 
-scores, context_ids, score_column = run_detector(method, context_size)
-ordered = scores.sort_values(score_column, ascending=False).reset_index(drop=True)
-metrics = top_k_metrics(ordered, score_column, top_k)
-auc = calculate_manual_roc_auc(ordered["label"].to_numpy(), ordered[score_column].to_numpy())
+c1, c2, c3 = st.columns(3)
+c1.metric("Nodes", len(nodes))
+c2.metric("Edges", len(edges))
+c3.metric("Features", len(feature_columns(nodes)))
+st.info(explanation)
+if context:
+    st.caption(f"Context node IDs: {context}")
 
-c1, c2, c3, c4 = st.columns(4)
-c1.metric("Total nodes", len(scores))
-c2.metric("Known anomalies", int(nodes["label"].sum()))
-c3.metric("On-demand ROC-AUC", f"{auc:.3f}")
-c4.metric("Top-k F1", f"{metrics['f1_score']:.3f}")
+st.subheader("Calculated graph result")
+st.pyplot(draw_graph(graph, nodes, predicted, context), width="stretch")
+st.subheader(f"Top {top_k} predicted anomalies")
+columns = ["node_id", score_column]
+if "degree" in scores:
+    columns.append("degree")
+if "label" in scores:
+    columns.append("label")
+st.dataframe(scores.head(top_k)[columns], width="stretch", hide_index=True)
+st.bar_chart(scores.head(top_k).set_index("node_id")[[score_column]])
 
-if method == "Baseline":
-    st.info("Baseline calculates distance from the average normal-node feature profile.")
-elif method == "Few-shot":
-    st.info(f"Few-shot is using labelled normal context nodes: {context_ids}")
+metrics = metrics_if_labels(scores, score_column, top_k)
+if metrics is None:
+    st.warning("No ground-truth label column was uploaded. Predictions and scores are shown, but evaluation metrics are not calculated.")
 else:
-    st.info(f"Zero-shot selected pseudo-normal nodes without labels: {context_ids}")
+    st.subheader("Evaluation metrics")
+    st.dataframe(pd.DataFrame([metrics]), width="stretch", hide_index=True)
 
-st.subheader("On-demand graph view")
-highlighted = ordered.head(top_k)["node_id"].tolist()
-st.pyplot(draw_live_graph(graph, nodes, highlighted), use_container_width=True)
-
-st.subheader(f"Top {top_k} on-demand predictions - {method}")
-st.dataframe(ordered.head(top_k)[["node_id", score_column, "degree", "label"]], use_container_width=True, hide_index=True)
-
-st.subheader("On-demand anomaly score distribution")
-st.bar_chart(ordered.head(top_k).set_index("node_id")[[score_column]])
-
-st.subheader("On-demand method comparison")
-comparison_rows = []
-for name in ["Baseline", "Few-shot", "Zero-shot"]:
-    result, _, column = run_detector(name, context_size)
-    result_metrics = top_k_metrics(result, column, top_k)
-    result_auc = calculate_manual_roc_auc(result["label"].to_numpy(), result[column].to_numpy())
-    comparison_rows.append({"model": name, "roc_auc": result_auc, **result_metrics})
-comparison = pd.DataFrame(comparison_rows)
-st.dataframe(comparison, use_container_width=True, hide_index=True)
-st.bar_chart(comparison.set_index("model")[["roc_auc", "precision", "recall", "f1_score"]])
-st.caption("Labels are shown only because this is a controlled demonstration dataset.")
+st.download_button("Download calculated scores", scores.to_csv(index=False), "anomaly_scores.csv", "text/csv")
