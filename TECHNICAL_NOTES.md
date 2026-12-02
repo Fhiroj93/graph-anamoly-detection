@@ -47,3 +47,16 @@ Recall, F1-score, and ROC-AUC for Baseline, Few-shot, and Zero-shot at context
 sizes 3, 5, 10, and 15. The public sample is not expected to produce perfect
 scores; that is a more realistic result than the intentionally easy synthetic
 demo.
+
+## Graph-structure usage
+
+The detectors now receive graph-derived features before scoring:
+
+- `feature_graph_degree`: number of connections for each node.
+- `feature_neighbor_mean`: average feature magnitude of the node's neighbours.
+
+These features are calculated from the uploaded edge list and are not based on
+ground-truth labels. Therefore, changing the edge CSV can change anomaly
+scores, rankings, and predictions. The project remains a simplified
+feature-distance implementation, but it now uses graph structure as well as
+node attributes.

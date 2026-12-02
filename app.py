@@ -18,6 +18,7 @@ from baseline_detector import calculate_anomaly_scores, calculate_manual_roc_auc
 from few_shot_detector import calculate_few_shot_scores
 from load_data import load_demo_dataset
 from zero_shot_detector import calculate_zero_shot_scores
+from graph_features import add_graph_features
 
 st.set_page_config(page_title="Graph Anomaly Detection", page_icon="🔎", layout="wide")
 
@@ -164,9 +165,10 @@ st.sidebar.subheader("Detection controls")
 method = st.sidebar.selectbox("Choose a method", ["Baseline", "Few-shot", "Zero-shot"])
 top_k = st.sidebar.slider("Predictions to display", 5, 20, 10)
 context_size = st.sidebar.slider("Context size", 3, 15, 5)
+graph = graph_from_edges(nodes, edges)
+nodes = add_graph_features(graph, nodes)
 scores, context, score_column, explanation = run_uploaded_detector(nodes, method, context_size)
 scores = scores.sort_values(score_column, ascending=False).reset_index(drop=True)
-graph = graph_from_edges(nodes, edges)
 predicted = scores.head(top_k)["node_id"].tolist()
 
 c1, c2, c3 = st.columns(3)

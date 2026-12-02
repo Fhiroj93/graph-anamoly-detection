@@ -8,13 +8,18 @@ from baseline_detector import calculate_anomaly_scores, calculate_manual_roc_auc
 from few_shot_detector import calculate_few_shot_scores
 from load_data import load_demo_dataset
 from zero_shot_detector import calculate_zero_shot_scores
+from graph_features import add_graph_features
 
 
 def load_nodes(path: Path) -> pd.DataFrame:
     return pd.read_csv(path)
 
 
-def run_for_dataset(name: str, nodes: pd.DataFrame, context_sizes: list[int]) -> list[dict]:
+def run_for_dataset(name: str, nodes: pd.DataFrame, edges: pd.DataFrame, context_sizes: list[int]) -> list[dict]:
+    graph = __import__("networkx").Graph()
+    graph.add_nodes_from(nodes["node_id"].tolist())
+    graph.add_edges_from(edges[["src", "dst"]].itertuples(index=False, name=None))
+    nodes = add_graph_features(graph, nodes)
     rows = []
     for context_size in context_sizes:
         methods = {
@@ -38,11 +43,13 @@ def run_for_dataset(name: str, nodes: pd.DataFrame, context_sizes: list[int]) ->
 
 def main() -> None:
     root = Path(__file__).resolve().parents[1]
-    _, demo_nodes = load_demo_dataset(root / "data" / "raw")
-    rows = run_for_dataset("Synthetic demo", demo_nodes, [3, 5, 10, 15])
+    demo_graph, demo_nodes = load_demo_dataset(root / "data" / "raw")
+    demo_edges = pd.DataFrame(list(demo_graph.edges()), columns=["src", "dst"])
+    rows = run_for_dataset("Synthetic demo", demo_nodes, demo_edges, [3, 5, 10, 15])
     public_nodes_path = root / "data" / "public" / "tolokers_nodes.csv"
     if public_nodes_path.exists():
-        rows.extend(run_for_dataset("Tolokers public sample", load_nodes(public_nodes_path), [3, 5, 10, 15]))
+        public_edges = pd.read_csv(root / "data" / "public" / "tolokers_edges.csv")
+        rows.extend(run_for_dataset("Tolokers public sample", load_nodes(public_nodes_path), public_edges, [3, 5, 10, 15]))
     else:
         print("Public dataset not found; run python src/prepare_public_dataset.py first.")
     output = root / "results" / "experiments"
