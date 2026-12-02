@@ -63,7 +63,9 @@ def save_demo_dataset(output_dir: str | Path) -> tuple[Path, Path]:
 
     edges_path = output_path / "demo_edges.csv"
     nodes_path = output_path / "demo_nodes.csv"
-    nx.write_edgelist(graph, edges_path, data=False, delimiter=",")
+    # Save explicit column names so the file can be uploaded directly to the
+    # Streamlit dashboard.
+    pd.DataFrame(list(graph.edges()), columns=["src", "dst"]).to_csv(edges_path, index=False)
     node_table.to_csv(nodes_path, index=False)
     return edges_path, nodes_path
 

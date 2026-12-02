@@ -18,7 +18,11 @@ def load_demo_dataset(data_dir: str | Path) -> tuple[nx.Graph, pd.DataFrame]:
             "Demo data is missing. Run `python src/data_generator.py` first."
         )
 
-    graph = nx.read_edgelist(edges_path, delimiter=",", nodetype=int)
+    edge_table = pd.read_csv(edges_path)
+    if not {"src", "dst"}.issubset(edge_table.columns) and len(edge_table.columns) == 2:
+        edge_table.columns = ["src", "dst"]
+    graph = nx.Graph()
+    graph.add_edges_from(edge_table[["src", "dst"]].astype(int).itertuples(index=False, name=None))
     node_table = pd.read_csv(nodes_path)
     graph.add_nodes_from(node_table["node_id"].tolist())
     return graph, node_table
