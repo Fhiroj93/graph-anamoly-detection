@@ -1,139 +1,175 @@
 # Graph Anomaly Detection
 
-### A beginner-friendly demonstration of baseline, few-shot, and zero-shot anomaly detection on graphs
+### Interactive research-oriented prototype for baseline, few-shot, and zero-shot anomaly detection on attributed graphs
 
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![NetworkX](https://img.shields.io/badge/Graph-NetworkX-2C3E50)](https://networkx.org/)
-[![Streamlit](https://img.shields.io/badge/Demo-Streamlit-FF4B4B?logo=streamlit&logoColor=white)](https://streamlit.io/)
-[![License](https://img.shields.io/badge/License-Educational-lightgrey)](#license)
+[![Streamlit](https://img.shields.io/badge/App-Streamlit-FF4B4B?logo=streamlit&logoColor=white)](https://streamlit.io/)
+[![GitHub](https://img.shields.io/badge/Repository-GitHub-181717?logo=github&logoColor=white)](https://github.com/Fhiroj93/dm-assignment)
 
-An educational implementation inspired by the research paper **“From Few-Shot to Zero-Shot: Towards Generalist Graph Anomaly Detection.”** The project demonstrates how graph structure and node features can be used to identify suspicious nodes and compare different context-based detection strategies.
+## Live application
 
-> **Scope:** This repository is a simplified academic demonstration. It does not reproduce the paper's complete ARC/ARCzero deep-learning architecture or its large-scale experiments.
+**[Launch Graph Anomaly Detection](https://dm-research-work.streamlit.app/)**
+
+The deployed Streamlit dashboard supports the built-in demonstration dataset and user-uploaded node and edge CSV files. Detection results are recalculated from the selected data and controls.
 
 ## Overview
 
-Graphs are used to represent computer networks, social networks, financial transactions, and many other connected systems. In these graphs, an anomalous node is one whose behaviour differs significantly from the majority.
+Graph anomaly detection identifies nodes whose attributes or relationships differ from the dominant behaviour in a network. The project represents:
 
-This project evaluates three approaches:
+- **Nodes:** entities such as users, devices, accounts, or transactions.
+- **Edges:** relationships or connections between entities.
+- **Node features:** numerical attributes describing each node.
+- **Labels:** optional ground-truth values used for evaluation.
 
-| Method | Context available | Main idea |
+The implementation is inspired by generalist graph anomaly detection, especially few-shot and zero-shot context selection.
+
+## Detection methods
+
+| Method | Context strategy | Prediction process |
 |---|---|---|
-| Baseline | Normal profile | Compare each node with the average normal-node profile |
-| Few-shot | Five known normal nodes | Use a small labelled context set |
-| Zero-shot | No labelled context | Automatically select typical nodes as pseudo-normal context |
+| Baseline | Robust typical-node profile | Uses median and MAD feature distances. |
+| Few-shot | Small labelled normal context | Uses a limited set of known normal nodes. |
+| Zero-shot | Automatically selected pseudo-context | Selects typical nodes without reading labels during prediction. |
 
-## Demo preview
+The detectors use node attributes together with graph-derived features:
 
-![Graph overview](results/exploration/graph_overview.png)
+- feature_graph_degree: number of connections for each node.
+- feature_neighbor_mean: average feature magnitude of neighbouring nodes.
 
-Blue circles represent normal nodes. Red X-shaped nodes represent anomalies in the demonstration dataset.
+Changing the uploaded edge list can therefore change anomaly scores and rankings.
 
-## Features
+## Dashboard workflow
 
-- Generates a reproducible synthetic graph dataset.
-- Stores nodes, features, labels, and edges as readable CSV files.
-- Visualizes graph structure and feature differences.
-- Calculates baseline anomaly scores.
-- Demonstrates few-shot detection with limited normal examples.
-- Demonstrates zero-shot detection without labelled context.
-- Evaluates precision, recall, F1-score, and ROC-AUC.
-- Provides an interactive Streamlit dashboard.
-- Includes presentation notes for an academic demonstration.
+    Choose built-in data or upload CSV files
+                  ↓
+    Validate node columns, features, labels, and edge IDs
+                  ↓
+    Preview supplied data
+                  ↓
+    Construct graph-derived features
+                  ↓
+    Select Baseline, Few-shot, or Zero-shot
+                  ↓
+    Calculate dataset-dependent scores
+                  ↓
+    Display rankings, graph markers, and downloadable results
+                  ↓
+    Evaluate only when valid ground-truth labels exist
 
-## Technology stack
+## Dataset formats
 
-- **Python** - application and experiment code.
-- **NumPy** - numerical and feature calculations.
-- **Pandas** - tabular data processing and CSV output.
-- **NetworkX** - graph creation, analysis, and visualization layout.
-- **Matplotlib** - charts and saved figures.
-- **Streamlit** - interactive web dashboard.
-- **Jupyter** - optional notebook-based experimentation.
-- **Scikit-learn and Seaborn** - included for future evaluation and visualization extensions.
+### Node CSV
+
+Required columns:
+
+    node_id,feature_1,feature_2,feature_3,feature_4
+    0,0.25,0.10,0.44,0.31
+    1,0.18,0.20,0.38,0.29
+
+Optional evaluation column:
+
+    node_id,feature_1,feature_2,feature_3,feature_4,label
+    0,0.25,0.10,0.44,0.31,0
+    1,0.18,0.20,0.38,0.29,1
+
+Labels must be binary: 0 normal and 1 anomalous.
+
+### Edge CSV
+
+    src,dst
+    0,3
+    0,25
+    1,8
+
+The dashboard also accepts older two-column edge files without headers.
+
+## Included sample files
+
+- [Sample node CSV](data/raw/demo_nodes.csv)
+- [Sample edge CSV](data/raw/demo_edges.csv)
+- [Tolokers node sample](data/public/tolokers_nodes.csv)
+- [Tolokers edge sample](data/public/tolokers_edges.csv)
+- [Public dataset preparation script](src/prepare_public_dataset.py)
+- [Experiment comparison table](results/experiments/context_size_comparison.csv)
+
+The synthetic graph contains 90 nodes, 336 edges, 80 normal nodes, 10 anomalous nodes, and four original numerical features.
+
+The public sample is derived from the [Tolokers graph anomaly dataset](https://huggingface.co/datasets/JaySuryavanshi/graph-anomaly-tolokers).
+
+## Validation and evaluation
+
+The application validates:
+
+- node_id presence and uniqueness.
+- Feature-column presence.
+- Missing feature values.
+- Binary labels when supplied.
+- src and dst edge columns.
+- Edge IDs that exist in the node file.
+
+When labels exist, the dashboard reports Precision, Recall, F1-score, and ROC-AUC. Without labels, it shows predictions and scores but does not manufacture metrics.
 
 ## Project structure
 
-```text
-dm-assignment/
-├── app.py                         # Streamlit dashboard
-├── requirements.txt               # Python dependencies
-├── LECTURER_NOTES.md              # Presentation and viva preparation
-├── data/                          # Generated graph data
-├── notebooks/                     # Step-by-step project notes
-├── results/                       # Images, metrics, and comparison reports
-└── src/                           # Project source code
-```
+    dm-assignment/
+    ├── app.py                         # Streamlit dashboard
+    ├── requirements.txt               # Dependencies
+    ├── README.md                      # Project documentation
+    ├── TECHNICAL_NOTES.md             # Methodology notes
+    ├── LECTURER_NOTES.md              # Presentation preparation
+    ├── team_guide.html                # Team preparation guide
+    ├── data/raw/                      # Built-in synthetic CSV files
+    ├── data/public/                   # Public Tolokers sample files
+    ├── notebooks/                     # Experiment notes
+    ├── results/                       # Charts, metrics, and tables
+    └── src/
+        ├── data_generator.py          # Synthetic graph generation
+        ├── load_data.py               # Graph and node loading
+        ├── graph_features.py          # Degree and neighbour features
+        ├── explore_data.py            # Exploration charts
+        ├── baseline_detector.py       # Baseline detector
+        ├── few_shot_detector.py       # Few-shot detector
+        ├── zero_shot_detector.py      # Zero-shot detector
+        ├── evaluate_models.py         # Evaluation utilities
+        ├── prepare_public_dataset.py  # Public data preparation
+        └── run_experiments.py         # Context-size experiments
 
-## Quick start
+## Setup and run
 
-### 1. Clone the repository
+    git clone https://github.com/Fhiroj93/dm-assignment.git
+    cd dm-assignment
+    python -m pip install -r requirements.txt
+    python src/data_generator.py
+    python src/explore_data.py
+    python src/baseline_detector.py
+    python src/few_shot_detector.py
+    python src/zero_shot_detector.py
+    python src/evaluate_models.py
+    python -m streamlit run app.py
 
-```bash
-git clone https://github.com/Fhiroj93/dm-assignment.git
-cd dm-assignment
-```
+For public-data experiments:
 
-### 2. Install dependencies
+    python src/prepare_public_dataset.py
+    python src/run_experiments.py
 
-Python 3.11 or newer is recommended.
+The resulting comparison table is saved to results/experiments/context_size_comparison.csv.
 
-```bash
-python -m pip install -r requirements.txt
-```
+## Methodology notes
 
-### 3. Run the experiments
+- Baseline prediction uses median and MAD rather than ground-truth labels.
+- Few-shot uses labelled normal context when labels are supplied.
+- Zero-shot context selection does not read ground-truth labels.
+- Labels are used after scoring for evaluation and controlled visualization.
+- The dashboard performs on-demand dynamic detection when data or controls change.
+- The methods are transparent statistical implementations of the research ideas.
 
-```bash
-python src/data_generator.py
-python src/explore_data.py
-python src/baseline_detector.py
-python src/few_shot_detector.py
-python src/zero_shot_detector.py
-python src/evaluate_models.py
-```
+## Team resources
 
-### 4. Launch the dashboard
-
-```bash
-python -m streamlit run app.py
-```
-
-Open the local URL shown in the terminal, usually `http://localhost:8501`.
-
-## How the implementation works
-
-The demo graph contains 90 nodes, 336 edges, 80 normal nodes, 10 anomalous nodes, and four numerical features per node. The anomaly labels are used only for evaluation and visualization; the zero-shot context-selection step does not use them.
-
-Each method assigns every node a numerical score. A higher score means the node is farther from the selected normal or pseudo-normal feature profile and is therefore more suspicious.
-
-### Evaluation metrics
-
-- **Precision:** how many selected nodes were actually anomalous.
-- **Recall:** how many real anomalies were found.
-- **F1-score:** combined precision and recall.
-- **ROC-AUC:** ranking quality across score thresholds.
-
-## Expected result
-
-On the included synthetic dataset, all three methods achieve perfect scores. This is expected because the dataset intentionally gives anomalous nodes clearly separated feature values. These results confirm that the demonstration works, but they should not be interpreted as real-world model performance.
-
-## Suggested demo flow
-
-1. Explain nodes, edges, features, and anomalies.
-2. Show `results/exploration/graph_overview.png`.
-3. Open the Streamlit dashboard.
-4. Demonstrate the Baseline method.
-5. Demonstrate Few-shot using five known normal nodes.
-6. Demonstrate Zero-shot using automatically selected pseudo-normal nodes.
-7. Show the comparison table and chart.
-8. Explain the limitations and possible improvements.
-
-## Limitations and future work
-
-The current project uses a small synthetic dataset and transparent feature-distance detectors rather than learned GNNs. It is a simplified educational implementation, not a full reproduction of ARC and ARCzero.
-
-Possible extensions include adding a public graph dataset, implementing GCN/GraphSAGE/GAT with PyTorch Geometric, adding learned feature alignment and cross-attention, and testing on multiple datasets.
+- [Lecturer notes](LECTURER_NOTES.md)
+- [Technical notes](TECHNICAL_NOTES.md)
+- [Premium team guide](team_guide.html)
+- [Public experiment notes](notebooks/08_public_experiments.md)
 
 ## Academic reference
 
@@ -142,3 +178,4 @@ Liu, Y., Li, S., Zheng, Y., Chen, Q., Zhang, C., Yu, P. S., and Pan, S. **From F
 ## License
 
 This repository is intended for educational and academic demonstration purposes.
+
