@@ -1,4 +1,4 @@
-"""Live Streamlit dashboard for graph anomaly detection."""
+"""On-demand Streamlit dashboard for graph anomaly detection."""
 
 from pathlib import Path
 import sys
@@ -57,14 +57,14 @@ def draw_live_graph(graph: nx.Graph, nodes: pd.DataFrame, highlighted: list[int]
     nx.draw_networkx_nodes(graph, layout, ax=axis, nodelist=normal, node_color="#4c78a8", node_size=55)
     nx.draw_networkx_nodes(graph, layout, ax=axis, nodelist=actual, node_color="#f2a0a8", node_size=80, node_shape="X")
     nx.draw_networkx_nodes(graph, layout, ax=axis, nodelist=highlighted, node_color="#ef5b6b", node_size=190, node_shape="X")
-    axis.set_title("Live graph view: highlighted nodes are current top predictions")
+    axis.set_title("On-demand graph view: highlighted nodes are current top predictions")
     axis.axis("off")
     figure.tight_layout()
     return figure
 
 
 st.title("🔎 Graph Anomaly Detection")
-st.caption("Live educational demonstration inspired by ARC and ARCzero")
+st.caption("On-demand educational demonstration inspired by ARC and ARCzero")
 
 try:
     graph, nodes = load_graph_data()
@@ -72,7 +72,7 @@ except FileNotFoundError:
     st.error("Demo data is missing. Run `python src/data_generator.py` first.")
     st.stop()
 
-st.sidebar.header("Live detection controls")
+st.sidebar.header("On-demand detection controls")
 method = st.sidebar.selectbox("Choose a method", ["Baseline", "Few-shot", "Zero-shot"])
 top_k = st.sidebar.slider("Top predictions to display", 5, 20, 10)
 context_size = st.sidebar.slider("Context size", 3, 15, 5)
@@ -86,7 +86,7 @@ auc = calculate_manual_roc_auc(ordered["label"].to_numpy(), ordered[score_column
 c1, c2, c3, c4 = st.columns(4)
 c1.metric("Total nodes", len(scores))
 c2.metric("Known anomalies", int(nodes["label"].sum()))
-c3.metric("Live ROC-AUC", f"{auc:.3f}")
+c3.metric("On-demand ROC-AUC", f"{auc:.3f}")
 c4.metric("Top-k F1", f"{metrics['f1_score']:.3f}")
 
 if method == "Baseline":
@@ -96,17 +96,17 @@ elif method == "Few-shot":
 else:
     st.info(f"Zero-shot selected pseudo-normal nodes without labels: {context_ids}")
 
-st.subheader("Live graph view")
+st.subheader("On-demand graph view")
 highlighted = ordered.head(top_k)["node_id"].tolist()
 st.pyplot(draw_live_graph(graph, nodes, highlighted), use_container_width=True)
 
-st.subheader(f"Top {top_k} live predictions - {method}")
+st.subheader(f"Top {top_k} on-demand predictions - {method}")
 st.dataframe(ordered.head(top_k)[["node_id", score_column, "degree", "label"]], use_container_width=True, hide_index=True)
 
-st.subheader("Live anomaly score distribution")
+st.subheader("On-demand anomaly score distribution")
 st.bar_chart(ordered.head(top_k).set_index("node_id")[[score_column]])
 
-st.subheader("Live method comparison")
+st.subheader("On-demand method comparison")
 comparison_rows = []
 for name in ["Baseline", "Few-shot", "Zero-shot"]:
     result, _, column = run_detector(name, context_size)

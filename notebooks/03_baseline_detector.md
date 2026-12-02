@@ -6,8 +6,11 @@ Run this command from the `dm-assignment` folder:
 python src/baseline_detector.py
 ```
 
-The baseline calculates how far each node's features are from the average
-normal-node features. A larger distance means a higher anomaly score.
+The baseline is an unsupervised reference method. It calculates how far each
+node's features are from a robust typical-node profile built from all feature
+rows. It does not use the label column to generate predictions. A larger
+distance means a higher anomaly score. Labels are used only after scoring for
+evaluation.
 
 Results are saved in `results/baseline/`:
 

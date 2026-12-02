@@ -1,7 +1,9 @@
-"""Simple feature-distance baseline for graph anomaly detection.
+"""Unsupervised feature-distance baseline for graph anomaly detection.
 
-This is not yet a GNN. It is a transparent baseline that measures how far
-each node is from the average normal-node profile.
+This baseline does not use the label column to generate predictions. It builds
+a robust typical-node profile from all available feature rows, then measures
+each node's standardized distance from that profile. Labels are used only in
+the evaluation code to calculate metrics.
 """
 
 from pathlib import Path
@@ -18,12 +20,13 @@ def calculate_anomaly_scores(nodes: pd.DataFrame) -> pd.DataFrame:
 
     feature_columns = [column for column in nodes.columns if column.startswith("feature_")]
     values = nodes[feature_columns].to_numpy(dtype=float)
-    normal_values = values[nodes["label"].to_numpy() == 0]
-    normal_mean = normal_values.mean(axis=0)
-    normal_std = normal_values.std(axis=0)
-    normal_std[normal_std == 0] = 1.0
+    # Prediction is label-independent: use robust medians and MAD spread over
+    # all nodes. The evaluation functions may read labels after scoring.
+    typical_profile = np.median(values, axis=0)
+    spread = np.median(np.abs(values - typical_profile), axis=0)
+    spread[spread == 0] = 1.0
 
-    standardized_distance = ((values - normal_mean) / normal_std) ** 2
+    standardized_distance = ((values - typical_profile) / spread) ** 2
     scored_nodes = nodes.copy()
     scored_nodes["anomaly_score"] = np.sqrt(standardized_distance.mean(axis=1))
     return scored_nodes.sort_values("anomaly_score", ascending=False).reset_index(drop=True)
