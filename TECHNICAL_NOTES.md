@@ -26,3 +26,24 @@ The Streamlit interface performs **on-demand dynamic detection**. It reruns the
 selected detector when a user changes the method or context-size control. It is
 not continuous real-time monitoring, streaming inference, or a live event
 processing system.
+
+## Public dataset experiment
+
+We added a reproducible sample of the public Tolokers graph anomaly dataset.
+The source dataset contains node features and adjudicated anomaly labels. The
+project samples 3,000 nodes and retains edges induced by those nodes so the
+experiment remains fast enough for classroom use.
+
+Run:
+
+```powershell
+python src/prepare_public_dataset.py
+python src/run_experiments.py
+```
+
+The comparison table is written to
+`results/experiments/context_size_comparison.csv` and contains Precision,
+Recall, F1-score, and ROC-AUC for Baseline, Few-shot, and Zero-shot at context
+sizes 3, 5, 10, and 15. The public sample is not expected to produce perfect
+scores; that is a more realistic result than the intentionally easy synthetic
+demo.

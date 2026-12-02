@@ -18,7 +18,10 @@ from load_data import load_demo_dataset
 def calculate_anomaly_scores(nodes: pd.DataFrame) -> pd.DataFrame:
     """Add a distance-based anomaly score to the node table."""
 
-    feature_columns = [column for column in nodes.columns if column.startswith("feature_")]
+    feature_columns = [
+        column for column in nodes.columns
+        if column.startswith("feature_") or column.startswith("feat_")
+    ]
     values = nodes[feature_columns].to_numpy(dtype=float)
     # Prediction is label-independent: use robust medians and MAD spread over
     # all nodes. The evaluation functions may read labels after scoring.

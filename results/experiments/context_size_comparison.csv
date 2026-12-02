@@ -1,0 +1,25 @@
+dataset,method,context_size,top_k,precision,recall,f1_score,roc_auc
+Synthetic demo,Baseline,3,10,1.0,1.0,1.0,1.0
+Synthetic demo,Few-shot,3,10,1.0,1.0,1.0,1.0
+Synthetic demo,Zero-shot,3,10,1.0,1.0,1.0,1.0
+Synthetic demo,Baseline,5,10,1.0,1.0,1.0,1.0
+Synthetic demo,Few-shot,5,10,1.0,1.0,1.0,1.0
+Synthetic demo,Zero-shot,5,10,1.0,1.0,1.0,1.0
+Synthetic demo,Baseline,10,10,1.0,1.0,1.0,1.0
+Synthetic demo,Few-shot,10,10,1.0,1.0,1.0,1.0
+Synthetic demo,Zero-shot,10,10,1.0,1.0,1.0,1.0
+Synthetic demo,Baseline,15,10,1.0,1.0,1.0,1.0
+Synthetic demo,Few-shot,15,10,1.0,1.0,1.0,1.0
+Synthetic demo,Zero-shot,15,10,1.0,1.0,1.0,1.0
+Tolokers public sample,Baseline,3,10,0.0,0.0,0.0,0.32842631936238154
+Tolokers public sample,Few-shot,3,10,0.6,0.002338269680436477,0.004658385093167702,0.4571649467873037
+Tolokers public sample,Zero-shot,3,10,0.0,0.0,0.0,0.347600759309079
+Tolokers public sample,Baseline,5,10,0.0,0.0,0.0,0.32842631936238154
+Tolokers public sample,Few-shot,5,10,0.6,0.002338269680436477,0.004658385093167702,0.4595279101759629
+Tolokers public sample,Zero-shot,5,10,0.0,0.0,0.0,0.357774567096846
+Tolokers public sample,Baseline,10,10,0.0,0.0,0.0,0.32842631936238154
+Tolokers public sample,Few-shot,10,10,1.0,0.003897116134060795,0.007763975155279502,0.5151821407918509
+Tolokers public sample,Zero-shot,10,10,0.0,0.0,0.0,0.3567931044391206
+Tolokers public sample,Baseline,15,10,0.0,0.0,0.0,0.32842631936238154
+Tolokers public sample,Few-shot,15,10,1.0,0.003897116134060795,0.007763975155279502,0.5574748303766733
+Tolokers public sample,Zero-shot,15,10,0.0,0.0,0.0,0.351811261049312

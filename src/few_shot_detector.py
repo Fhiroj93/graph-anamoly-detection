@@ -17,7 +17,10 @@ from load_data import load_demo_dataset
 def calculate_few_shot_scores(nodes: pd.DataFrame, context_size: int = 5) -> tuple[pd.DataFrame, list[int]]:
     """Score nodes using only a small set of known normal context nodes."""
 
-    feature_columns = [column for column in nodes.columns if column.startswith("feature_")]
+    feature_columns = [
+        column for column in nodes.columns
+        if column.startswith("feature_") or column.startswith("feat_")
+    ]
     normal_nodes = nodes[nodes["label"] == 0].sort_values("node_id")
     context = normal_nodes.head(context_size)
     context_values = context[feature_columns].to_numpy(dtype=float)

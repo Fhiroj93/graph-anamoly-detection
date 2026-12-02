@@ -20,7 +20,10 @@ def calculate_zero_shot_scores(
 ) -> tuple[pd.DataFrame, list[int]]:
     """Select pseudo-normal nodes without reading the label column."""
 
-    feature_columns = [column for column in nodes.columns if column.startswith("feature_")]
+    feature_columns = [
+        column for column in nodes.columns
+        if column.startswith("feature_") or column.startswith("feat_")
+    ]
     values = nodes[feature_columns].to_numpy(dtype=float)
 
     # The median is less influenced by unusual points than the mean. This is

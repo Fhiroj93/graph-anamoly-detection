@@ -55,8 +55,11 @@ def draw_live_graph(graph: nx.Graph, nodes: pd.DataFrame, highlighted: list[int]
     actual = [n for n in graph if labels.get(n, 0) == 1 and n not in highlighted]
     nx.draw_networkx_edges(graph, layout, ax=axis, alpha=0.16, width=0.7, edge_color="gray")
     nx.draw_networkx_nodes(graph, layout, ax=axis, nodelist=normal, node_color="#4c78a8", node_size=55)
-    nx.draw_networkx_nodes(graph, layout, ax=axis, nodelist=actual, node_color="#f2a0a8", node_size=80, node_shape="X")
-    nx.draw_networkx_nodes(graph, layout, ax=axis, nodelist=highlighted, node_color="#ef5b6b", node_size=190, node_shape="X")
+    nx.draw_networkx_nodes(graph, layout, ax=axis, nodelist=actual, node_color="#f2a0a8", node_size=80, node_shape="X", label="Ground-truth anomaly")
+    predicted_anomaly = [n for n in highlighted if labels.get(n, 0) == 0]
+    predicted_known = [n for n in highlighted if labels.get(n, 0) == 1]
+    nx.draw_networkx_nodes(graph, layout, ax=axis, nodelist=predicted_anomaly, node_color="#7c3aed", node_size=190, node_shape="D", label="Predicted anomaly")
+    nx.draw_networkx_nodes(graph, layout, ax=axis, nodelist=predicted_known, node_color="#ef5b6b", node_size=190, node_shape="X", label="Predicted + ground truth")
     axis.set_title("On-demand graph view: highlighted nodes are current top predictions")
     axis.axis("off")
     figure.tight_layout()
